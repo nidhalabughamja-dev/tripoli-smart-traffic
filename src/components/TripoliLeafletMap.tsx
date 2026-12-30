@@ -14,6 +14,15 @@ import type {
   TrafficRecommendation,
 } from "@/types/traffic";
 
+export interface MapSimulationState {
+  recId: string;
+  intersectionNameAr: string;
+  location: LatLng;
+  affectedSegmentIds: string[];
+  beforeSpeedKmh: number;
+  afterSpeedKmh: number;
+}
+
 export interface TripoliMapProps {
   segments: RoadSegment[];
   incidents: TrafficIncident[];
@@ -22,6 +31,8 @@ export interface TripoliMapProps {
   recommendations?: TrafficRecommendation[];
   showHeatmap?: boolean;
   showTraffic?: boolean;
+  simulateCars?: boolean;
+  activeSimulation?: MapSimulationState | null;
   mapStyle?: "streets" | "satellite";
   focusLocation?: LatLng | null;
   userLocation?: LatLng | null;
@@ -54,6 +65,8 @@ export default function TripoliLeafletMap({
   recommendations = [],
   showHeatmap = false,
   showTraffic = true,
+  simulateCars = false,
+  activeSimulation = null,
   mapStyle = "streets",
   focusLocation = null,
   userLocation = null,
@@ -66,6 +79,7 @@ export default function TripoliLeafletMap({
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const layersRef = useRef<L.LayerGroup | null>(null);
+  const carsLayerRef = useRef<L.LayerGroup | null>(null);
   const [snappedGeometries, setSnappedGeometries] = useState<Record<string, LatLng[]>>({});
 
   const providerConfig = useMemo(() => getActiveMapProvider().getConfig(), []);
@@ -125,14 +139,17 @@ export default function TripoliLeafletMap({
     tileLayerRef.current = tileLayer;
 
     const group = L.layerGroup().addTo(map);
+    const carsGroup = L.layerGroup().addTo(map);
     mapRef.current = map;
     layersRef.current = group;
+    carsLayerRef.current = carsGroup;
 
     return () => {
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;
       layersRef.current = null;
+      carsLayerRef.current = null;
     };
   }, [providerConfig]);
 
@@ -249,14 +266,15 @@ export default function TripoliLeafletMap({
       }
     }
 
-    // 4. AI Recommendation rings
+    // 4. AI Recommendation rings & Active Simulation overlay
     for (const rec of recommendations) {
       if (rec.state === "dismissed") continue;
+      const isSimulating = activeSimulation?.recId === rec.id;
       L.circleMarker([rec.location.lat, rec.location.lng], {
-        radius: 14,
-        color: rec.state === "approved" ? "#10b981" : "#9333ea",
-        weight: 3,
-        fillOpacity: 0.15,
+        radius: isSimulating ? 20 : 14,
+        color: isSimulating ? "#a855f7" : rec.state === "approved" ? "#10b981" : "#9333ea",
+        weight: isSimulating ? 4 : 3,
+        fillOpacity: isSimulating ? 0.25 : 0.15,
       })
         .bindPopup(`<div dir="rtl"><strong>${rec.titleAr}</strong><br/>${rec.rationaleAr}</div>`)
         .addTo(group);
@@ -320,7 +338,76 @@ export default function TripoliLeafletMap({
         .bindTooltip("موقعك الحالي", { direction: "top", offset: [0, -6] })
         .addTo(group);
     }
-  }, [segments, incidents, routes, selectedRouteId, recommendations, showHeatmap, showTraffic, snappedGeometries, userLocation, onSelectIncident, onSelectRoute]);
+  }, [segments, incidents, routes, selectedRouteId, recommendations, showHeatmap, showTraffic, activeSimulation, snappedGeometries, userLocation, onSelectIncident, onSelectRoute]);
+
+  // 8. Live Animated Cars Simulation along road segments
+  useEffect(() => {
+    const carsGroup = carsLayerRef.current;
+    if (!carsGroup) return;
+    carsGroup.clearLayers();
+    if (!simulateCars || segments.length === 0) return;
+
+    interface SimCar {
+      segId: string;
+      progress: number; // 0..1
+      marker: L.CircleMarker;
+    }
+
+    const cars: SimCar[] = [];
+    for (const seg of segments) {
+      if (seg.isClosed) continue;
+      const coords = snappedGeometries[seg.id] ?? seg.coordinates;
+      if (coords.length < 2) continue;
+
+      const count = seg.congestion === "heavy" ? 4 : 3;
+      for (let i = 0; i < count; i++) {
+        const progress = i / count;
+        const idx = Math.min(coords.length - 1, Math.floor(progress * (coords.length - 1)));
+        const pt = coords[idx];
+        const isBoosted = activeSimulation?.affectedSegmentIds.includes(seg.id);
+        const marker = L.circleMarker([pt.lat, pt.lng], {
+          radius: 4.5,
+          color: "#0f172a",
+          weight: 1.5,
+          fillColor: isBoosted ? "#38bdf8" : seg.congestion === "heavy" ? "#fca5a5" : "#fef08a",
+          fillOpacity: 1,
+        }).addTo(carsGroup);
+        cars.push({ segId: seg.id, progress, marker });
+      }
+    }
+
+    const timer = setInterval(() => {
+      for (const car of cars) {
+        const seg = segments.find((s) => s.id === car.segId);
+        if (!seg) continue;
+        const coords = snappedGeometries[seg.id] ?? seg.coordinates;
+        if (coords.length < 2) continue;
+
+        const isBoosted = activeSimulation?.affectedSegmentIds.includes(seg.id);
+        const effectiveSpeed = isBoosted
+          ? Math.max(seg.currentSpeedKmh, activeSimulation?.afterSpeedKmh ?? 42)
+          : seg.currentSpeedKmh;
+
+        // Speed scaled to smooth 0..1 progress step per 80ms tick
+        const step = Math.max(0.0012, (effectiveSpeed / 65) * 0.012);
+        car.progress = (car.progress + step) % 1;
+
+        const exactIdx = car.progress * (coords.length - 1);
+        const i0 = Math.floor(exactIdx);
+        const i1 = Math.min(coords.length - 1, i0 + 1);
+        const frac = exactIdx - i0;
+        const lat = coords[i0].lat + (coords[i1].lat - coords[i0].lat) * frac;
+        const lng = coords[i0].lng + (coords[i1].lng - coords[i0].lng) * frac;
+
+        car.marker.setLatLng([lat, lng]);
+      }
+    }, 80);
+
+    return () => {
+      clearInterval(timer);
+      carsGroup.clearLayers();
+    };
+  }, [simulateCars, segments, snappedGeometries, activeSimulation]);
 
   return (
     <div className={`relative w-full overflow-hidden ${heightClass}`}>

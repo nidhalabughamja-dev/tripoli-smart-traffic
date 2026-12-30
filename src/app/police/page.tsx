@@ -14,9 +14,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { TripoliMap } from "@/components/TripoliMap";
+import type { MapSimulationState } from "@/components/TripoliLeafletMap";
 import { useTrafficStream } from "@/lib/ingestion/use-traffic-stream";
 import type {
   AuditLogEntry,
+  LatLng,
   RecommendationState,
   TrafficIncident,
   TrafficRecommendation,
@@ -33,6 +35,9 @@ export default function PoliceDashboardPage() {
   const { incidents: streamIncidents, segments, recommendations: streamRecs, connected } =
     useTrafficStream();
   const [showHeatmap, setShowHeatmap] = useState(true);
+  const [simulateCars, setSimulateCars] = useState(true);
+  const [activeSimulation, setActiveSimulation] = useState<MapSimulationState | null>(null);
+  const [focusLocation, setFocusLocation] = useState<LatLng | null>(null);
   const [mapStyle, setMapStyle] = useState<"streets" | "satellite">("streets");
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [simResult, setSimResult] = useState<string | null>(null);
@@ -101,6 +106,19 @@ export default function PoliceDashboardPage() {
       if (data.simulation) {
         setSimByRecId((prev) => ({ ...prev, [recommendationId]: data.simulation! }));
         setSimResult(data.simulation.summaryAr);
+        const recObj = recommendations.find((r) => r.id === recommendationId);
+        if (recObj) {
+          setSimulateCars(true);
+          setActiveSimulation({
+            recId: recObj.id,
+            intersectionNameAr: recObj.intersectionNameAr,
+            location: recObj.location,
+            affectedSegmentIds: recObj.affectedSegmentIds,
+            beforeSpeedKmh: data.simulation.beforeAvgSpeedKmh,
+            afterSpeedKmh: data.simulation.afterAvgSpeedKmh,
+          });
+          setFocusLocation({ ...recObj.location });
+        }
       }
       if (data.auditLog) {
         setAuditLog(data.auditLog);
@@ -151,6 +169,18 @@ export default function PoliceDashboardPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSimulateCars((v) => !v)}
+            className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              simulateCars
+                ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
+                : "border-slate-700 bg-slate-800 text-slate-300"
+            }`}
+          >
+            {simulateCars ? "محاكاة السيارات مفعّلة" : "تفعيل محاكاة السيارات"}
+          </button>
+
           <button
             type="button"
             onClick={() => setMapStyle((s) => (s === "streets" ? "satellite" : "streets"))}
@@ -222,6 +252,9 @@ export default function PoliceDashboardPage() {
             incidents={incidents}
             recommendations={recommendations}
             showHeatmap={showHeatmap}
+            simulateCars={simulateCars}
+            activeSimulation={activeSimulation}
+            focusLocation={focusLocation}
             mapStyle={mapStyle}
             heightClass="h-[380px] rounded-2xl border border-slate-800"
           />
