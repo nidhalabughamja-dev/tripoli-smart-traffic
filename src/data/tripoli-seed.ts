@@ -5,7 +5,7 @@ import type {
   TrafficRecommendation,
 } from "@/types/traffic";
 
-export const TRIPOLI_CENTER: LatLng = { lat: 32.8872, lng: 13.1913 };
+export const TRIPOLI_CENTER: LatLng = { lat: 32.695, lng: 13.18 };
 
 export interface TripoliLandmark {
   id: string;
@@ -14,6 +14,11 @@ export interface TripoliLandmark {
 }
 
 export const TRIPOLI_LANDMARKS: TripoliLandmark[] = [
+  { id: "qasr-center", nameAr: "وسط قصر بن غشير", location: { lat: 32.686, lng: 13.1765 } },
+  { id: "qasr-airport-junction", nameAr: "مفترق طريق المطار - قصر بن غشير", location: { lat: 32.7479, lng: 13.1435 } },
+  { id: "qasr-salah-aldin", nameAr: "طريق صلاح الدين - قصر بن غشير", location: { lat: 32.755, lng: 13.195 } },
+  { id: "qasr-wadi-rabie", nameAr: "طريق وادي الربيع - قصر بن غشير", location: { lat: 32.71, lng: 13.235 } },
+  { id: "qasr-subaiya", nameAr: "طريق السبيعة - قصر بن غشير", location: { lat: 32.635, lng: 13.172 } },
   { id: "martyrs-square", nameAr: "ميدان الشهداء", location: { lat: 32.8962, lng: 13.1822 } },
   { id: "al-shatt", nameAr: "طريق الشط", location: { lat: 32.8995, lng: 13.205 } },
   { id: "bab-ben-ghashir", nameAr: "تقاطع باب بن غشير", location: { lat: 32.8664, lng: 13.1977 } },
@@ -30,6 +35,81 @@ export const TRIPOLI_LANDMARKS: TripoliLandmark[] = [
 ];
 
 export const SEED_ROAD_SEGMENTS: RoadSegment[] = [
+  {
+    id: "seg-qasr-main",
+    nameAr: "الشارع الرئيسي - قصر بن غشير",
+    coordinates: [
+      { lat: 32.712, lng: 13.174 },
+      { lat: 32.686, lng: 13.1765 },
+      { lat: 32.662, lng: 13.175 },
+    ],
+    baseSpeedKmh: 50,
+    currentSpeedKmh: 9,
+    congestion: "heavy",
+    isClosed: false,
+    peakHourFactor: 0.92,
+    lastUpdated: new Date().toISOString(),
+  },
+  {
+    id: "seg-qasr-airport",
+    nameAr: "طريق المطار - قصر بن غشير",
+    coordinates: [
+      { lat: 32.765, lng: 13.148 },
+      { lat: 32.7479, lng: 13.1435 },
+      { lat: 32.686, lng: 13.1765 },
+    ],
+    baseSpeedKmh: 75,
+    currentSpeedKmh: 24,
+    congestion: "moderate",
+    isClosed: false,
+    peakHourFactor: 0.8,
+    lastUpdated: new Date().toISOString(),
+  },
+  {
+    id: "seg-qasr-salah",
+    nameAr: "طريق صلاح الدين - قصر بن غشير",
+    coordinates: [
+      { lat: 32.8241, lng: 13.2201 },
+      { lat: 32.755, lng: 13.195 },
+      { lat: 32.686, lng: 13.1765 },
+    ],
+    baseSpeedKmh: 70,
+    currentSpeedKmh: 54,
+    congestion: "free",
+    isClosed: false,
+    peakHourFactor: 0.55,
+    lastUpdated: new Date().toISOString(),
+  },
+  {
+    id: "seg-qasr-wadi-rabie",
+    nameAr: "طريق وادي الربيع - قصر بن غشير",
+    coordinates: [
+      { lat: 32.686, lng: 13.1765 },
+      { lat: 32.71, lng: 13.235 },
+      { lat: 32.7265, lng: 13.316 },
+    ],
+    baseSpeedKmh: 65,
+    currentSpeedKmh: 52,
+    congestion: "free",
+    isClosed: false,
+    peakHourFactor: 0.48,
+    lastUpdated: new Date().toISOString(),
+  },
+  {
+    id: "seg-qasr-subaiya",
+    nameAr: "طريق السبيعة - قصر بن غشير",
+    coordinates: [
+      { lat: 32.686, lng: 13.1765 },
+      { lat: 32.635, lng: 13.172 },
+      { lat: 32.59, lng: 13.17 },
+    ],
+    baseSpeedKmh: 80,
+    currentSpeedKmh: 64,
+    congestion: "free",
+    isClosed: false,
+    peakHourFactor: 0.42,
+    lastUpdated: new Date().toISOString(),
+  },
   {
     id: "seg-shatt-west",
     nameAr: "طريق الشط - القطاع الغربي",
@@ -259,6 +339,32 @@ export const SEED_ROAD_SEGMENTS: RoadSegment[] = [
 
 export const SEED_INCIDENTS: TrafficIncident[] = [
   {
+    id: "inc-qasr-1",
+    type: "traffic_jam",
+    severity: "high",
+    status: "active",
+    titleAr: "ازدحام شديد في وسط قصر بن غشير (الجزيرة)",
+    descriptionAr: "تباطؤ الحركة المرورية عند المدخل الشمالي لقصر بن غشير (< 10 كم/س).",
+    location: { lat: 32.686, lng: 13.1765 },
+    roadNameAr: "الشارع الرئيسي - قصر بن غشير",
+    reportedAt: new Date(Date.now() - 4 * 60_000).toISOString(),
+    upvotes: 16,
+    reporterTrustScore: 93,
+  },
+  {
+    id: "inc-qasr-2",
+    type: "traffic_jam",
+    severity: "medium",
+    status: "active",
+    titleAr: "تباطؤ عند مفترق طريق المطار - قصر بن غشير",
+    descriptionAr: "تكدس للمركبات القادمة من طريق المطار باتجاه قصر بن غشير.",
+    location: { lat: 32.7479, lng: 13.1435 },
+    roadNameAr: "طريق المطار - قصر بن غشير",
+    reportedAt: new Date(Date.now() - 11 * 60_000).toISOString(),
+    upvotes: 11,
+    reporterTrustScore: 88,
+  },
+  {
     id: "inc-101",
     type: "road_closure",
     severity: "critical",
@@ -313,6 +419,34 @@ export const SEED_INCIDENTS: TrafficIncident[] = [
 ];
 
 export const SEED_RECOMMENDATIONS: TrafficRecommendation[] = [
+  {
+    id: "rec-qasr-1",
+    intersectionNameAr: "جزيرة وسط قصر بن غشير",
+    location: { lat: 32.686, lng: 13.1765 },
+    actionType: "temporary_closure",
+    titleAr: "إغلاق فتحة المدخل الرئيسي وفتح تحويلة طريق صلاح الدين",
+    closeTargetAr: "إغلاق فتحة الدوران والمدخل الشمالي المباشر لوسط قصر بن غشير",
+    openTargetAr: "فتح فتحة التحويل الجانبية نحو طريق صلاح الدين ووادي الربيع",
+    rationaleAr: "السرعة الوسطية هبطت إلى 9 كم/س في الشارع الرئيسي لقصر بن غشير.",
+    estimatedDelayReductionPct: 35,
+    affectedSegmentIds: ["seg-qasr-main", "seg-qasr-airport"],
+    state: "pending",
+    createdAt: new Date(Date.now() - 3 * 60_000).toISOString(),
+  },
+  {
+    id: "rec-qasr-2",
+    intersectionNameAr: "مفترق طريق المطار - قصر بن غشير",
+    location: { lat: 32.7479, lng: 13.1435 },
+    actionType: "detour",
+    titleAr: "إغلاق فتحة الالتفاف اليسرى وفتح مسار التخفيف الشرقي",
+    closeTargetAr: "إغلاق فتحة الالتفاف المؤدية مباشرة إلى قلب قصر بن غشير",
+    openTargetAr: "فتح فتحة المسار الموازي المتصل بطريق صلاح الدين",
+    rationaleAr: "ازدحام متزايد للقادمين من طريق المطار (24 كم/س).",
+    estimatedDelayReductionPct: 28,
+    affectedSegmentIds: ["seg-qasr-airport"],
+    state: "pending",
+    createdAt: new Date(Date.now() - 8 * 60_000).toISOString(),
+  },
   {
     id: "rec-201",
     intersectionNameAr: "تقاطع باب بن غشير",

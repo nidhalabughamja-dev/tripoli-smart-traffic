@@ -52,25 +52,40 @@ export function rankRoutes(
     (i) => i.status !== "resolved" && i.type === "road_closure"
   );
 
-  // Build 3 realistic candidate corridors:
-  // 1) Central Corridor (via Omar Al-Mukhtar / Bab Ben Ghashir)
+  const isQasrArea = originId.startsWith("qasr-") || destinationId.startsWith("qasr-");
+
+  const qasrMainSegs = segments.filter((s) =>
+    ["seg-qasr-airport", "seg-qasr-main"].includes(s.id)
+  );
+  const qasrSalahBypass = segments.filter((s) =>
+    ["seg-qasr-salah", "seg-qasr-wadi-rabie"].includes(s.id)
+  );
+  const qasrSouthSegs = segments.filter((s) =>
+    ["seg-qasr-subaiya", "seg-qasr-main"].includes(s.id)
+  );
+
+  // Build 3 realistic candidate corridors (Qasr Bin Ghashir or Central Tripoli)
   const centralSegs = segments.filter((s) =>
     ["seg-omar-mukhtar", "seg-bab-ben-ghashir", "seg-sidi-masri"].includes(s.id)
   );
-  // 2) Coastal / Ring 2 Bypass (via Al-Shatt & Ring 2)
   const coastalSegs = segments.filter((s) =>
     ["seg-shatt-west", "seg-ring-2", "seg-shatt-east"].includes(s.id)
   );
-  // 3) Southern Airport Axis
   const southernSegs = segments.filter((s) =>
     ["seg-bab-ben-ghashir", "seg-airport-north"].includes(s.id)
   );
 
-  const candidates: Array<{ id: string; labelAr: string; segs: RoadSegment[]; distMult: number }> = [
-    { id: "route-coastal", labelAr: "المسار الساحلي / الدائري الثاني (موصى به)", segs: coastalSegs, distMult: 1.18 },
-    { id: "route-central", labelAr: "المحور الوسطي (عمر المختار - باب بن غشير)", segs: centralSegs, distMult: 1.0 },
-    { id: "route-southern", labelAr: "المحور الجنوبي (طريق المطار)", segs: southernSegs, distMult: 1.12 },
-  ];
+  const candidates: Array<{ id: string; labelAr: string; segs: RoadSegment[]; distMult: number }> = isQasrArea
+    ? [
+        { id: "route-qasr-bypass", labelAr: "مسار صلاح الدين - وادي الربيع (بديل سريع)", segs: qasrSalahBypass, distMult: 1.15 },
+        { id: "route-qasr-main", labelAr: "طريق المطار - وسط قصر بن غشير", segs: qasrMainSegs, distMult: 1.0 },
+        { id: "route-qasr-south", labelAr: "المحور الجنوبي (طريق السبيعة)", segs: qasrSouthSegs, distMult: 1.2 },
+      ]
+    : [
+        { id: "route-coastal", labelAr: "المسار الساحلي / الدائري الثاني (موصى به)", segs: coastalSegs, distMult: 1.18 },
+        { id: "route-central", labelAr: "المحور الوسطي (عمر المختار - باب بن غشير)", segs: centralSegs, distMult: 1.0 },
+        { id: "route-southern", labelAr: "المحور الجنوبي (طريق المطار)", segs: southernSegs, distMult: 1.12 },
+      ];
 
   const options: RouteOption[] = candidates.map((c) => {
     const distanceKm = Number((directDist * c.distMult).toFixed(1));

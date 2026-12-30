@@ -50,9 +50,9 @@ export default function DriverAppPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const [directionsOpen, setDirectionsOpen] = useState(false);
-  const [originId, setOriginId] = useState("martyrs-square");
-  const [destId, setDestId] = useState("al-farnaj");
-  const [selectedRouteId, setSelectedRouteId] = useState<string>("route-coastal");
+  const [originId, setOriginId] = useState("qasr-airport-junction");
+  const [destId, setDestId] = useState("qasr-center");
+  const [selectedRouteId, setSelectedRouteId] = useState<string>("route-qasr-bypass");
   const [focusLocation, setFocusLocation] = useState<LatLng | null>(null);
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [activeFilter, setActiveFilter] = useState<IncidentType | "all">("all");
@@ -216,9 +216,9 @@ export default function DriverAppPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        segmentId: "seg-shatt-west",
+        segmentId: "seg-qasr-airport",
         speedKmh: 7,
-        location: { lat: 32.8975, lng: 13.192 },
+        location: { lat: 32.7479, lng: 13.1435 },
       }),
     });
     setToastMsg("تم إرسال قياس سرعة مجهول الهوية (< 10 كم/س) لتحديث الخريطة لحظياً.");
@@ -272,7 +272,7 @@ export default function DriverAppPage() {
                   setSearchQuery(e.target.value);
                   setSearchFocused(true);
                 }}
-                placeholder="ابحث في خريطة طرابلس..."
+                placeholder="ابحث في خريطة قصر بن غشير وطرابلس..."
                 className="w-full bg-transparent text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
             </div>
