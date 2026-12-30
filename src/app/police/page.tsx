@@ -15,14 +15,40 @@ import {
 } from "lucide-react";
 import { TripoliMap } from "@/components/TripoliMap";
 import { useTrafficStream } from "@/lib/ingestion/use-traffic-stream";
-import type { AuditLogEntry, RecommendationState } from "@/types/traffic";
+import type {
+  AuditLogEntry,
+  RecommendationState,
+  TrafficIncident,
+  TrafficRecommendation,
+} from "@/types/traffic";
+
+interface SimulationOutput {
+  beforeAvgSpeedKmh: number;
+  afterAvgSpeedKmh: number;
+  estimatedDelayReductionPct: number;
+  summaryAr: string;
+}
 
 export default function PoliceDashboardPage() {
-  const { incidents, segments, recommendations, connected } = useTrafficStream();
+  const { incidents: streamIncidents, segments, recommendations: streamRecs, connected } =
+    useTrafficStream();
   const [showHeatmap, setShowHeatmap] = useState(true);
   const [mapStyle, setMapStyle] = useState<"streets" | "satellite">("streets");
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [simResult, setSimResult] = useState<string | null>(null);
+  const [simByRecId, setSimByRecId] = useState<Record<string, SimulationOutput>>({});
+  const [localRecOverrides, setLocalRecOverrides] = useState<Record<string, TrafficRecommendation>>({});
+  const [resolvedIds, setResolvedIds] = useState<Record<string, boolean>>({});
+  const [extraRecs, setExtraRecs] = useState<TrafficRecommendation[]>([]);
+
+  const incidents: TrafficIncident[] = streamIncidents.map((i) =>
+    resolvedIds[i.id] ? { ...i, status: "resolved" } : i
+  );
+
+  const recommendations: TrafficRecommendation[] = [
+    ...extraRecs.filter((er) => !streamRecs.some((sr) => sr.id === er.id)),
+    ...streamRecs,
+  ].map((r) => localRecOverrides[r.id] ?? r);
 
   useEffect(() => {
     fetch("/api/v1/recommendations")
@@ -34,6 +60,7 @@ export default function PoliceDashboardPage() {
   }, []);
 
   async function handleResolveIncident(incidentId: string) {
+    setResolvedIds((prev) => ({ ...prev, [incidentId]: true }));
     await fetch("/api/v1/ingestion/incidents", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -61,10 +88,18 @@ export default function PoliceDashboardPage() {
     });
     if (res.ok) {
       const data = (await res.json()) as {
-        simulation?: { summaryAr: string };
+        recommendation?: TrafficRecommendation;
+        simulation?: SimulationOutput;
         auditLog?: AuditLogEntry[];
       };
-      if (data.simulation?.summaryAr) {
+      if (data.recommendation) {
+        setLocalRecOverrides((prev) => ({
+          ...prev,
+          [data.recommendation!.id]: data.recommendation!,
+        }));
+      }
+      if (data.simulation) {
+        setSimByRecId((prev) => ({ ...prev, [recommendationId]: data.simulation! }));
         setSimResult(data.simulation.summaryAr);
       }
       if (data.auditLog) {
@@ -76,17 +111,23 @@ export default function PoliceDashboardPage() {
   async function handleRunAiAnalysis() {
     const res = await fetch("/api/v1/recommendations", { method: "POST" });
     if (res.ok) {
-      const data = (await res.json()) as { created?: unknown[] };
-      const count = data.created?.length ?? 0;
+      const data = (await res.json()) as { created?: TrafficRecommendation[] };
+      const created = data.created ?? [];
+      if (created.length > 0) {
+        setExtraRecs((prev) => [...created, ...prev]);
+      }
       setSimResult(
-        count > 0
-          ? `رصد الذكاء الاصطناعي ${count} توصية جديدة لفتح/إغلاق الفتحات المرورية.`
+        created.length > 0
+          ? `رصد الذكاء الاصطناعي ${created.length} توصية جديدة لفتح/إغلاق الفتحات المرورية.`
           : "تم فحص جميع المحاور؛ التوصيات الحالية تغطي كافة نقاط الازدحام."
       );
     }
   }
 
-  const activeIncidents = incidents.filter((i) => i.status !== "resolved");
+  // Queue strictly filtered to traffic jams only (other incident types hidden)
+  const activeJamIncidents = incidents.filter(
+    (i) => i.status !== "resolved" && i.type === "traffic_jam"
+  );
   const slowSegmentsCount = segments.filter((s) => s.currentSpeedKmh < 15).length;
 
   return (
@@ -147,8 +188,8 @@ export default function PoliceDashboardPage() {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5">
-          <div className="text-xs text-slate-400">البلاغات النشطة</div>
-          <div className="mt-1 text-2xl font-bold text-white">{activeIncidents.length}</div>
+          <div className="text-xs text-slate-400">بلاغات الازدحام النشطة</div>
+          <div className="mt-1 text-2xl font-bold text-white">{activeJamIncidents.length}</div>
         </div>
         <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5">
           <div className="text-xs text-slate-400">محاور بطيئة (&lt;15 كم/س)</div>
@@ -186,17 +227,17 @@ export default function PoliceDashboardPage() {
           />
         </div>
 
-        {/* Active Incidents Queue */}
+        {/* Active Traffic Jam Queue (Traffic Jams Only) */}
         <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-4 lg:col-span-5">
           <h2 className="flex items-center gap-2 text-sm font-bold text-white">
             <ShieldAlert className="h-4 w-4 text-red-400" />
-            طابور البلاغات الحية ({activeIncidents.length})
+            طابور بلاغات الازدحام الحية ({activeJamIncidents.length})
           </h2>
           <div className="max-h-[340px] space-y-2.5 overflow-y-auto pl-1">
-            {activeIncidents.length === 0 && (
-              <p className="text-xs text-slate-400">لا توجد بلاغات نشطة حالياً.</p>
+            {activeJamIncidents.length === 0 && (
+              <p className="text-xs text-slate-400">لا توجد بلاغات ازدحام نشطة حالياً.</p>
             )}
-            {activeIncidents.map((inc) => (
+            {activeJamIncidents.map((inc) => (
               <div
                 key={inc.id}
                 className="rounded-xl border border-slate-800 bg-slate-950/70 p-3"
@@ -280,6 +321,20 @@ export default function PoliceDashboardPage() {
                 )}
 
                 <p className="mt-2 text-xs text-slate-300">{rec.rationaleAr}</p>
+
+                {simByRecId[rec.id] && (
+                  <div className="mt-2.5 rounded-lg border border-purple-500/40 bg-purple-950/40 p-2.5 text-xs text-purple-100">
+                    <div className="font-bold text-purple-300">نتيجة المحاكاة المباشرة:</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-3">
+                      <span>السرعة قبل: <strong className="text-red-300">{simByRecId[rec.id].beforeAvgSpeedKmh} كم/س</strong></span>
+                      <span>➔</span>
+                      <span>السرعة بعد: <strong className="text-emerald-300">{simByRecId[rec.id].afterAvgSpeedKmh} كم/س</strong></span>
+                      <span className="rounded bg-purple-500/20 px-2 py-0.5 text-purple-200">
+                        تحسن {simByRecId[rec.id].estimatedDelayReductionPct}%
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button

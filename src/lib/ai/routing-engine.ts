@@ -143,10 +143,10 @@ export function simulateRecommendationImpact(
   const beforeAvg =
     affected.length > 0
       ? Math.round(affected.reduce((a, s) => a + s.currentSpeedKmh, 0) / affected.length)
-      : 12;
+      : 10;
 
-  const gainFactor = 1 + rec.estimatedDelayReductionPct / 100;
-  const afterAvg = Math.min(65, Math.round(Math.max(8, beforeAvg) * gainFactor));
+  const recoveryRatio = Math.min(0.85, rec.estimatedDelayReductionPct / 100 + 0.35);
+  const afterAvg = Math.min(65, Math.round(beforeAvg + (58 - beforeAvg) * recoveryRatio));
 
   return {
     beforeAvgSpeedKmh: beforeAvg,
