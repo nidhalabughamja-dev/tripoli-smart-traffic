@@ -388,8 +388,8 @@ export default function TripoliLeafletMap({
           ? Math.max(seg.currentSpeedKmh, activeSimulation?.afterSpeedKmh ?? 42)
           : seg.currentSpeedKmh;
 
-        // Speed scaled to smooth 0..1 progress step per 80ms tick
-        const step = Math.max(0.0012, (effectiveSpeed / 65) * 0.012);
+        // Speed scaled to calm, realistic 0..1 progress step per 80ms tick
+        const step = Math.max(0.00018, (effectiveSpeed / 65) * 0.0018);
         car.progress = (car.progress + step) % 1;
 
         const exactIdx = car.progress * (coords.length - 1);
